@@ -399,6 +399,62 @@ th {
   }
 }
 
+/* --- 多题模式样式 --- */
+.question-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.question-progress {
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--brand);
+}
+
+.question-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.question-box {
+  background: #f7f9ff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+.question-text {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+
+.question-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.option-item {
+  padding: 10px 14px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+@media (max-width: 980px) {
+  .question-options {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media print {
   body {
     background: #ffffff;

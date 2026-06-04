@@ -45,6 +45,20 @@
 
       <section class="panel">
         <h2>2. 题目设置</h2>
+
+        <div class="question-header">
+          <span class="question-progress" id="questionProgress">第 1 / 3 题</span>
+          <div class="question-nav">
+            <button id="prevQuestion" class="button secondary" disabled>◀ 上一题</button>
+            <button id="nextQuestion" class="button secondary">下一题 ▶</button>
+          </div>
+        </div>
+
+        <div class="question-box">
+          <p class="question-text" id="questionText">加载题目中...</p>
+          <div class="question-options" id="questionOptions"></div>
+        </div>
+
         <label class="field">
           <span>本题正确答案</span>
           <select id="correctAnswer">
@@ -110,8 +124,8 @@
       </section>
     </main>
 
-    <script src="./vendor/js-aruco/cv.js"></script>
-    <script src="./vendor/js-aruco/aruco.js"></script>
-    <script type="module" src="./src/app.js"></script>
+    <script src="./vendor/js-aruco/cv.js?v=2"></script>
+    <script src="./vendor/js-aruco/aruco.js?v=2"></script>
+    <script type="module" src="./src/app.js?v=2"></script>
   </body>
 </html>

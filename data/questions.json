@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "question": "地球绕太阳转一圈大约需要多长时间？",
+    "options": { "A": "一天", "B": "一个月", "C": "一年", "D": "一世纪" },
+    "correct": "C"
+  },
+  {
+    "id": 2,
+    "question": "以下哪个是中国最长的河流？",
+    "options": { "A": "黄河", "B": "长江", "C": "珠江", "D": "淮河" },
+    "correct": "B"
+  },
+  {
+    "id": 3,
+    "question": "水的化学式（Chemical Formula）是什么？",
+    "options": { "A": "CO₂", "B": "H₂O", "C": "NaCl", "D": "O₂" },
+    "correct": "B"
+  }
+]
