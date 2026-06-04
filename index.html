@@ -16,7 +16,10 @@
           本页识别纸卡方向，并实时统计正确率和选项分布。
         </p>
       </div>
-      <a class="button secondary" href="./cards.html">打印纸卡</a>
+      <div class="header-actions">
+        <a class="button secondary" href="./cards.html">打印纸卡</a>
+        <button class="button secondary" onclick="window.open('./projection.html', '_blank')">📺 投屏展示</button>
+      </div>
     </header>
 
     <main class="layout">
@@ -105,6 +108,13 @@
         <div class="action-row">
           <button id="exportResults" class="button secondary">导出 CSV 成绩单</button>
           <button id="resetAnswers" class="button danger">清空本题记录</button>
+        </div>
+      </section>
+
+      <section class="panel leaderboard-panel">
+        <h2>🏆 排行榜</h2>
+        <div id="leaderboardContent" class="leaderboard-content">
+          <div class="leaderboard-empty">⏳ 等待学生答题...</div>
         </div>
       </section>
 

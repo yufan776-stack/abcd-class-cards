@@ -125,6 +125,7 @@ function goToQuestion(index) {
 
   updateQuestionUI();
   render();
+  saveToProjection();
 }
 
 function renderLibraryStatus() {
@@ -241,6 +242,8 @@ function render() {
 
   renderDistribution();
   renderStudentRows(correct);
+  renderLeaderboard();
+  saveToProjection();
 }
 
 function renderDistribution() {
@@ -284,6 +287,104 @@ function getResult(entry, correct) {
   return '<span class="pill bad">错误</span>';
 }
 
+// --- 保存数据到 localStorage（投屏页面使用） ---
+function saveToProjection() {
+  var data = {
+    questions: questions,
+    students: students,
+    currentIndex: currentQuestionIndex,
+    correctAnswer: correctAnswer.value,
+    answers: {},
+    timestamp: Date.now(),
+  };
+
+  for (var qi = 0; qi < questions.length; qi++) {
+    var answerMap = answersByQuestion.get(qi);
+    if (answerMap) {
+      data.answers[qi] = {};
+      // 转换为普通对象
+      answerMap.forEach(function (entry, sid) {
+        data.answers[qi][sid] = { answer: entry.answer, recordedAt: entry.recordedAt };
+      });
+    }
+  }
+
+  try {
+    localStorage.setItem("abcd-projection-data", JSON.stringify(data));
+  } catch (e) {
+    // localStorage 写满或不可用，静默忽略
+  }
+}
+
+// --- 排行榜 ---
+function renderLeaderboard() {
+  var lb = document.querySelector("#leaderboardContent");
+  if (!lb) return;
+
+  // 计算每个学生所有题目的累计正确数
+  var scores = students.map(function (student) {
+    var correct = 0;
+    var total = 0;
+    for (var qi = 0; qi < questions.length; qi++) {
+      var qAnswers = answersByQuestion.get(qi);
+      if (!qAnswers) continue;
+      var entry = qAnswers.get(student.id);
+      if (!entry) continue;
+      total++;
+      if (entry.answer === questions[qi].correct) {
+        correct++;
+      }
+    }
+    return {
+      name: student.name,
+      id: student.id,
+      correct: correct,
+      total: total,
+      accuracy: total === 0 ? 0 : Math.round((correct / total) * 100),
+    };
+  });
+
+  // 按正确数降序
+  scores.sort(function (a, b) {
+    if (b.correct !== a.correct) return b.correct - a.correct;
+    return b.total - a.total;
+  });
+
+  var hasData = scores.some(function (s) { return s.total > 0; });
+  if (!hasData) {
+    lb.innerHTML = '<div class="leaderboard-empty">⏳ 等待学生答题...</div>';
+    return;
+  }
+
+  var medals = ["🥇", "🥈", "🥉"];
+  var maxCorrect = Math.max(1, scores[0].correct);
+
+  lb.innerHTML =
+    '<div class="leaderboard-header-row">' +
+      '<span class="lb-rank">排名</span>' +
+      '<span class="lb-name">姓名</span>' +
+      '<span class="lb-correct">答对</span>' +
+      '<span class="lb-total">总题</span>' +
+      '<span class="lb-pct">正确率</span>' +
+      '<span class="lb-bar"></span>' +
+    '</div>' +
+    scores.map(function (s, i) {
+      var rank = i + 1;
+      var medal = rank <= 3 ? medals[rank - 1] : String(rank);
+      var barWidth = Math.round((s.correct / maxCorrect) * 100);
+      return (
+        '<div class="lb-row">' +
+          '<span class="lb-rank">' + medal + "</span>" +
+          '<span class="lb-name">' + s.name + "</span>" +
+          '<span class="lb-correct">' + s.correct + "</span>" +
+          '<span class="lb-total">' + s.total + "</span>" +
+          '<span class="lb-pct">' + s.accuracy + "%</span>" +
+          '<span class="lb-bar"><span class="lb-bar-fill" style="width:' + barWidth + '%"></span></span>' +
+        "</div>"
+      );
+    }).join("");
+}
+
 function exportCsv() {
   if (questions.length === 0) return;
   const headers = ["纸卡ID", "姓名"];
@@ -314,7 +415,7 @@ function exportCsv() {
   }
   rows.push(summaryRow);
   const csv = rows.map((row) => row.map(escapeCsvCell).join(",")).join("\n");
-  const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob([String.fromCharCode(0xFEFF) + csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

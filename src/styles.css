@@ -304,6 +304,101 @@ th {
   color: var(--muted);
 }
 
+/* --- 主页面排行榜 --- */
+.leaderboard-panel {
+  grid-column: 1 / -1;
+}
+
+.leaderboard-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.leaderboard-empty {
+  padding: 30px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.leaderboard-header-row,
+.lb-row {
+  display: grid;
+  grid-template-columns: 40px 1fr 50px 50px 60px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+
+.leaderboard-header-row {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+}
+
+.lb-row {
+  font-size: 15px;
+  transition: background 0.15s;
+}
+
+.lb-row:hover {
+  background: #f7f9ff;
+}
+
+.lb-rank {
+  font-weight: 900;
+  font-size: 16px;
+  text-align: center;
+}
+
+.lb-name {
+  font-weight: 700;
+}
+
+.lb-correct {
+  font-weight: 700;
+  color: var(--good);
+  text-align: right;
+}
+
+.lb-total {
+  color: var(--muted);
+  text-align: right;
+}
+
+.lb-pct {
+  font-weight: 800;
+  text-align: right;
+  color: var(--brand);
+}
+
+.lb-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.lb-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brand), var(--good));
+  transition: width 0.4s ease;
+}
+
+/* 前三名高亮 */
+.lb-row:nth-child(1) .lb-rank { font-size: 20px; }
+.lb-row:nth-child(2) .lb-rank { font-size: 18px; }
+.lb-row:nth-child(3) .lb-rank { font-size: 17px; }
+
 .print-tips {
   margin: 24px min(5vw, 56px);
   padding: 14px 18px;

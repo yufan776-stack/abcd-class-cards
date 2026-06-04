@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>投屏展示 — ABCD 课堂纸卡统计</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+    <link rel="stylesheet" href="./src/projection.css" />
+  </head>
+  <body class="projection-body">
+    <header class="proj-header">
+      <div class="proj-header-left">
+        <span class="proj-badge">📊 课堂统计</span>
+        <span class="proj-status" id="projStatus">● 等待数据...</span>
+      </div>
+      <button class="button secondary" id="projFullscreen">⛶ 全屏</button>
+    </header>
+
+    <main class="proj-main">
+      <!-- 左侧：题目和统计 -->
+      <section class="proj-left">
+        <div class="proj-question-area">
+          <span class="proj-progress" id="projProgress">第 1 / 3 题</span>
+          <h1 class="proj-question" id="projQuestion">等待题目数据...</h1>
+        </div>
+
+        <div class="proj-options-grid" id="projOptions">
+          <div class="proj-option">A</div>
+          <div class="proj-option">B</div>
+          <div class="proj-option">C</div>
+          <div class="proj-option">D</div>
+        </div>
+
+        <div class="proj-stats-row">
+          <div class="proj-stat">
+            <span class="proj-stat-label">已识别</span>
+            <strong class="proj-stat-value" id="projAnswered">0</strong>
+          </div>
+          <div class="proj-stat">
+            <span class="proj-stat-label">总人数</span>
+            <strong class="proj-stat-value" id="projTotal">0</strong>
+          </div>
+          <div class="proj-stat accent">
+            <span class="proj-stat-label">正确率</span>
+            <strong class="proj-stat-value" id="projAccuracy">0%</strong>
+          </div>
+        </div>
+
+        <div class="proj-distribution" id="projDistribution"></div>
+      </section>
+
+      <!-- 右侧：排行榜 -->
+      <section class="proj-right">
+        <h2 class="proj-leaderboard-title">🏆 排行榜</h2>
+        <div class="proj-leaderboard" id="projLeaderboard">
+          <div class="proj-empty">暂无数据</div>
+        </div>
+      </section>
+    </main>
+
+    <script src="./src/projection.js"></script>
+  </body>
+</html>
