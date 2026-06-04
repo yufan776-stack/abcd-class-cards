@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ABCD 课堂纸卡统计</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div>
+        <p class="eyebrow">课堂纸卡投票 · MVP</p>
+        <h1>手机扫一圈，统计学生选择题答案</h1>
+        <p class="hero-text">
+          每张纸卡有一个视觉标记 ID；学生旋转纸卡，让 A/B/C/D 的一边朝上。
+          本页识别纸卡方向，并实时统计正确率和选项分布。
+        </p>
+      </div>
+      <a class="button secondary" href="./cards.html">打印纸卡</a>
+    </header>
+
+    <main class="layout">
+      <section class="panel scanner-panel">
+        <div class="panel-header">
+          <div>
+            <h2>1. 扫描纸卡</h2>
+            <p>先在电脑摄像头测试；手机正式使用建议部署到 HTTPS。</p>
+          </div>
+          <button id="startCamera" class="button">打开摄像头</button>
+        </div>
+
+        <div class="camera-shell">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div id="emptyCamera" class="empty-camera">
+            摄像头画面会出现在这里
+          </div>
+        </div>
+
+        <p id="scannerStatus" class="status">
+          等待打开摄像头。若浏览器没有加载识别库，可以先用下面的手动录入区体验统计逻辑。
+        </p>
+        <p id="libraryStatus" class="status library-status"></p>
+      </section>
+
+      <section class="panel">
+        <h2>2. 题目设置</h2>
+        <label class="field">
+          <span>本题正确答案</span>
+          <select id="correctAnswer">
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+            <option value="D">D</option>
+          </select>
+        </label>
+
+        <div class="manual-entry">
+          <h3>手动模拟一次扫描</h3>
+          <div class="manual-grid">
+            <select id="manualStudent"></select>
+            <select id="manualAnswer">
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+              <option value="D">D</option>
+            </select>
+            <button id="addManual" class="button secondary">记录</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel stats-panel">
+        <h2>3. 实时统计</h2>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span>已识别</span>
+            <strong id="answeredCount">0</strong>
+          </div>
+          <div class="stat-card">
+            <span>正确率</span>
+            <strong id="accuracy">0%</strong>
+          </div>
+          <div class="stat-card">
+            <span>总人数</span>
+            <strong id="totalCount">0</strong>
+          </div>
+        </div>
+
+        <div class="distribution" id="distribution"></div>
+        <div class="action-row">
+          <button id="exportResults" class="button secondary">导出 CSV 成绩单</button>
+          <button id="resetAnswers" class="button danger">清空本题记录</button>
+        </div>
+      </section>
+
+      <section class="panel table-panel">
+        <h2>4. 学生明细</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>纸卡 ID</th>
+              <th>姓名</th>
+              <th>答案</th>
+              <th>结果</th>
+            </tr>
+          </thead>
+          <tbody id="studentRows"></tbody>
+        </table>
+      </section>
+    </main>
+
+    <script src="./vendor/js-aruco/cv.js"></script>
+    <script src="./vendor/js-aruco/aruco.js"></script>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>打印 ABCD 纸卡</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div>
+        <p class="eyebrow">打印材料</p>
+        <h1>学生 ABCD 纸卡</h1>
+        <p class="hero-text">
+          每张卡中间的黑白标记代表学生 ID。学生回答时，把对应字母的一边朝上。
+        </p>
+      </div>
+      <div class="header-actions">
+        <a class="button secondary" href="./index.html">返回统计页</a>
+        <button class="button" onclick="window.print()">打印</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="print-tips">
+        <strong>打印建议：</strong>
+        用 A4 纸打印，尽量不要缩放；剪开后可以塑封。第一次测试请先打印 4 张。
+      </section>
+      <section id="cardGrid" class="card-grid"></section>
+    </main>
+
+    <script type="module" src="./src/cards.js"></script>
+  </body>
+</html>
