@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <title>ABCD 扫码遥控 — 课堂纸卡统计</title>
-    <link rel="stylesheet" href="./src/styles.css" />
+    <link rel="stylesheet" href="./src/styles.css?v=5" />
   </head>
   <body>
     <header class="hero compact-hero">
@@ -166,81 +166,111 @@
       </section>
     </main>
 
-    <!-- 自定义题目与班级人数弹窗 -->
-    <div id="settingsModal" class="modal-backdrop" hidden>
-      <div class="modal-card">
-        <div class="modal-head">
-          <h2>⚙️ 自定义题目与班级人数</h2>
-          <button id="closeSettingsModal" class="modal-close" aria-label="关闭">✕</button>
+    <!-- 自定义题目与班级人数抽屉/弹窗 -->
+    <div id="settingsModal" class="sheet-backdrop" hidden>
+      <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-head">
+          <h2 id="settingsTitle">题目与班级设置</h2>
+          <button id="closeSettingsModal" class="sheet-close" aria-label="关闭">完成</button>
         </div>
 
-        <div class="modal-tabs">
-          <button class="modal-tab active" data-tab="class">👥 班级人数 / 名单</button>
-          <button class="modal-tab" data-tab="questions">📝 题目管理</button>
+        <div class="segmented-tabs" role="tablist">
+          <button class="seg-tab active" data-tab="class" role="tab">班级人数</button>
+          <button class="seg-tab" data-tab="questions" role="tab">题目管理</button>
         </div>
 
         <!-- Tab 1: 班级人数 / 名单 -->
-        <div id="tabClass" class="modal-pane">
-          <div class="quick-count-row">
-            <label for="classCountInput">快速按人数生成</label>
-            <input id="classCountInput" type="number" min="1" max="120" value="45" />
-            <button id="generateByCountBtn" class="button secondary">生成 1~N 号</button>
+        <div id="tabClass" class="sheet-body">
+          <div class="setting-block">
+            <div class="block-label-row">
+              <span class="block-label">按班级人数快速生成</span>
+              <span class="block-hint">自动编号 1～N 号纸卡</span>
+            </div>
+            <div class="stepper-row">
+              <div class="stepper">
+                <button type="button" id="countMinusBtn" class="stepper-btn" aria-label="减少">−</button>
+                <input id="classCountInput" type="number" min="1" max="120" value="45" inputmode="numeric" />
+                <button type="button" id="countPlusBtn" class="stepper-btn" aria-label="增加">+</button>
+              </div>
+              <button type="button" id="generateByCountBtn" class="btn-primary">生成名单</button>
+            </div>
+            <div class="preset-chips">
+              <button type="button" class="preset-chip" data-count="30">30人</button>
+              <button type="button" class="preset-chip" data-count="40">40人</button>
+              <button type="button" class="preset-chip" data-count="45">45人</button>
+              <button type="button" class="preset-chip" data-count="50">50人</button>
+              <button type="button" class="preset-chip" data-count="55">55人</button>
+            </div>
           </div>
-          <label class="modal-field">
-            <span>学生名单（每行一个姓名，自动按 1, 2, 3... 对应纸卡 ID）</span>
-            <textarea id="studentsTextarea" rows="8" placeholder="小明&#10;小红&#10;小刚"></textarea>
-          </label>
-          <div class="modal-actions">
-            <button id="saveStudentsBtn" class="button">💾 保存名单</button>
-            <button id="resetStudentsBtn" class="button secondary">恢复默认名单</button>
+
+          <div class="setting-block">
+            <div class="block-label-row">
+              <label for="studentsTextarea" class="block-label">学生名单（可粘贴 Excel 姓名列）</label>
+              <span id="rosterLineCount" class="block-hint">当前 8 人</span>
+            </div>
+            <textarea id="studentsTextarea" class="clean-textarea" rows="6" placeholder="每行一个姓名，自动按 1, 2, 3... 对应纸卡 ID"></textarea>
           </div>
-          <p class="modal-tip">保存后仅存在当前浏览器，打印纸卡页（🖨️ 纸卡）也会同步更新为这里的人数与姓名。</p>
+
+          <div class="sheet-actions-stack">
+            <button type="button" id="saveStudentsBtn" class="btn-primary full">保存班级名单</button>
+            <button type="button" id="resetStudentsBtn" class="btn-ghost full">恢复默认示例名单</button>
+          </div>
+          <p class="sheet-footnote">设置仅保存在当前手机浏览器；打印纸卡页会自动同步这里的人数与姓名。</p>
         </div>
 
         <!-- Tab 2: 题目管理 -->
-        <div id="tabQuestions" class="modal-pane" hidden>
-          <div id="questionManagerList" class="q-list"></div>
-
-          <div class="q-editor">
-            <h3 id="qEditorTitle">➕ 添加新题目</h3>
-            <input id="qEditIndex" type="hidden" value="-1" />
-            <label class="modal-field">
-              <span>题干内容</span>
-              <textarea id="qStemInput" rows="2" placeholder="输入题目，例如：下列现象中属于光的折射的是？"></textarea>
-            </label>
-            <div class="q-options-inputs">
-              <label class="modal-field"><span>选项 A</span><input id="qOptA" type="text" placeholder="选项 A" /></label>
-              <label class="modal-field"><span>选项 B</span><input id="qOptB" type="text" placeholder="选项 B" /></label>
-              <label class="modal-field"><span>选项 C</span><input id="qOptC" type="text" placeholder="选项 C" /></label>
-              <label class="modal-field"><span>选项 D</span><input id="qOptD" type="text" placeholder="选项 D" /></label>
+        <div id="tabQuestions" class="sheet-body" hidden>
+          <div class="setting-block">
+            <div class="block-label-row">
+              <span class="block-label">已有题目</span>
+              <span id="questionCountHint" class="block-hint">共 3 题</span>
             </div>
-            <div class="q-editor-footer">
-              <label class="inline-answer-select">
-                <span>正确答案</span>
-                <select id="qCorrectInput">
-                  <option value="A">A</option>
-                  <option value="B">B</option>
-                  <option value="C">C</option>
-                  <option value="D">D</option>
-                </select>
-              </label>
-              <div class="modal-actions">
-                <button id="saveQuestionBtn" class="button">💾 保存题目</button>
-                <button id="cancelEditQuestionBtn" class="button secondary" hidden>取消编辑</button>
-              </div>
-            </div>
+            <div id="questionManagerList" class="q-card-list"></div>
           </div>
 
-          <div class="modal-footer-row">
-            <button id="resetQuestionsBtn" class="button danger">恢复默认示例题</button>
+          <div class="setting-block q-form-block">
+            <div class="block-label-row">
+              <h3 id="qEditorTitle" class="block-label">添加新题目</h3>
+              <button type="button" id="cancelEditQuestionBtn" class="text-link" hidden>取消编辑</button>
+            </div>
+            <input id="qEditIndex" type="hidden" value="-1" />
+
+            <textarea id="qStemInput" class="clean-textarea" rows="2" placeholder="输入题干，例如：下列现象中属于光的折射的是？"></textarea>
+
+            <p class="option-pick-hint">点击左侧字母圆圈即可设为正确答案：</p>
+            <div class="option-edit-list">
+              <div class="option-edit-row">
+                <button type="button" class="ans-pick-btn active" data-pick="A">A</button>
+                <input id="qOptA" type="text" placeholder="输入 A 选项内容" />
+              </div>
+              <div class="option-edit-row">
+                <button type="button" class="ans-pick-btn" data-pick="B">B</button>
+                <input id="qOptB" type="text" placeholder="输入 B 选项内容" />
+              </div>
+              <div class="option-edit-row">
+                <button type="button" class="ans-pick-btn" data-pick="C">C</button>
+                <input id="qOptC" type="text" placeholder="输入 C 选项内容" />
+              </div>
+              <div class="option-edit-row">
+                <button type="button" class="ans-pick-btn" data-pick="D">D</button>
+                <input id="qOptD" type="text" placeholder="输入 D 选项内容" />
+              </div>
+            </div>
+            <input id="qCorrectInput" type="hidden" value="A" />
+
+            <div class="sheet-actions-stack">
+              <button type="button" id="saveQuestionBtn" class="btn-primary full">保存这道题</button>
+              <button type="button" id="resetQuestionsBtn" class="btn-danger-ghost full">恢复默认示例题</button>
+            </div>
           </div>
         </div>
       </div>
     </div>
 
     <script src="./vendor/sync/paho-mqtt-min.js"></script>
-    <script src="./vendor/js-aruco/cv.js?v=4"></script>
-    <script src="./vendor/js-aruco/aruco.js?v=4"></script>
-    <script type="module" src="./src/app.js?v=4"></script>
+    <script src="./vendor/js-aruco/cv.js?v=5"></script>
+    <script src="./vendor/js-aruco/aruco.js?v=5"></script>
+    <script type="module" src="./src/app.js?v=5"></script>
   </body>
 </html>

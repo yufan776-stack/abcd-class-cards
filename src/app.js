@@ -61,14 +61,19 @@ import {
   // 设置弹窗 DOM
   const settingsModal = document.querySelector("#settingsModal");
   const closeSettingsModalBtn = document.querySelector("#closeSettingsModal");
-  const modalTabs = document.querySelectorAll(".modal-tab");
+  const modalTabs = document.querySelectorAll(".seg-tab");
   const tabClass = document.querySelector("#tabClass");
   const tabQuestions = document.querySelector("#tabQuestions");
   const classCountInput = document.querySelector("#classCountInput");
+  const countMinusBtn = document.querySelector("#countMinusBtn");
+  const countPlusBtn = document.querySelector("#countPlusBtn");
+  const presetChips = document.querySelectorAll(".preset-chip");
   const generateByCountBtn = document.querySelector("#generateByCountBtn");
   const studentsTextarea = document.querySelector("#studentsTextarea");
+  const rosterLineCount = document.querySelector("#rosterLineCount");
   const saveStudentsBtn = document.querySelector("#saveStudentsBtn");
   const resetStudentsBtn = document.querySelector("#resetStudentsBtn");
+  const questionCountHint = document.querySelector("#questionCountHint");
   const questionManagerList = document.querySelector("#questionManagerList");
   const qEditorTitle = document.querySelector("#qEditorTitle");
   const qEditIndex = document.querySelector("#qEditIndex");
@@ -78,6 +83,7 @@ import {
   const qOptC = document.querySelector("#qOptC");
   const qOptD = document.querySelector("#qOptD");
   const qCorrectInput = document.querySelector("#qCorrectInput");
+  const ansPickBtns = document.querySelectorAll(".ans-pick-btn");
   const saveQuestionBtn = document.querySelector("#saveQuestionBtn");
   const cancelEditQuestionBtn = document.querySelector("#cancelEditQuestionBtn");
   const resetQuestionsBtn = document.querySelector("#resetQuestionsBtn");
@@ -275,14 +281,56 @@ import {
     });
   });
 
-  generateByCountBtn.addEventListener("click", () => {
-    const count = Math.max(1, Math.min(120, Number(classCountInput.value) || 1));
+  function setPickedAnswer(letter) {
+    qCorrectInput.value = letter;
+    ansPickBtns.forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.pick === letter);
+    });
+  }
+
+  function updateRosterLineCount() {
+    const count = studentsTextarea.value
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean).length;
+    if (rosterLineCount) rosterLineCount.textContent = `当前 ${count} 人`;
+  }
+
+  function fillStudentsByCount(n) {
+    const count = Math.max(1, Math.min(120, Number(n) || 1));
     classCountInput.value = String(count);
     const lines = [];
     for (let i = 1; i <= count; i++) {
       lines.push(`${i}号同学`);
     }
     studentsTextarea.value = lines.join("\n");
+    updateRosterLineCount();
+  }
+
+  countMinusBtn?.addEventListener("click", () => {
+    const next = Math.max(1, (Number(classCountInput.value) || 1) - 1);
+    classCountInput.value = String(next);
+  });
+
+  countPlusBtn?.addEventListener("click", () => {
+    const next = Math.min(120, (Number(classCountInput.value) || 1) + 1);
+    classCountInput.value = String(next);
+  });
+
+  presetChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      fillStudentsByCount(Number(chip.dataset.count));
+    });
+  });
+
+  generateByCountBtn.addEventListener("click", () => {
+    fillStudentsByCount(classCountInput.value);
+  });
+
+  studentsTextarea.addEventListener("input", updateRosterLineCount);
+
+  ansPickBtns.forEach((btn) => {
+    btn.addEventListener("click", () => setPickedAnswer(btn.dataset.pick));
   });
 
   saveStudentsBtn.addEventListener("click", () => {
@@ -360,33 +408,36 @@ import {
   function syncSettingsModalData() {
     classCountInput.value = String(students.length);
     studentsTextarea.value = students.map((s) => s.name).join("\n");
+    updateRosterLineCount();
     renderQuestionManagerList();
   }
 
   function resetQuestionForm() {
     qEditIndex.value = "-1";
-    qEditorTitle.textContent = "➕ 添加新题目";
+    qEditorTitle.textContent = "添加新题目";
     qStemInput.value = "";
     qOptA.value = "";
     qOptB.value = "";
     qOptC.value = "";
     qOptD.value = "";
-    qCorrectInput.value = "A";
+    setPickedAnswer("A");
     cancelEditQuestionBtn.hidden = true;
   }
 
   function renderQuestionManagerList() {
+    if (questionCountHint) questionCountHint.textContent = `共 ${questions.length} 题`;
     questionManagerList.innerHTML = questions
       .map(
         (q, i) => `
-        <div class="q-item">
-          <div class="q-item-info">
-            <strong>第 ${i + 1} 题（答案：${q.correct}）</strong>
-            <p>${escapeHtml(q.question)}</p>
+        <div class="q-card">
+          <div class="q-card-badge">${q.correct || "A"}</div>
+          <div class="q-card-main">
+            <div class="q-card-title">第 ${i + 1} 题</div>
+            <p class="q-card-stem">${escapeHtml(q.question)}</p>
           </div>
-          <div class="q-item-actions">
-            <button class="tool-btn" data-edit-q="${i}">编辑</button>
-            <button class="tool-btn q-del-btn" data-del-q="${i}" ${questions.length <= 1 ? "disabled" : ""}>删除</button>
+          <div class="q-card-actions">
+            <button type="button" class="q-act-btn" data-edit-q="${i}">编辑</button>
+            <button type="button" class="q-act-btn danger" data-del-q="${i}" ${questions.length <= 1 ? "disabled" : ""}>删除</button>
           </div>
         </div>
       `
@@ -399,14 +450,15 @@ import {
         const q = questions[idx];
         if (!q) return;
         qEditIndex.value = String(idx);
-        qEditorTitle.textContent = `✏️ 编辑第 ${idx + 1} 题`;
+        qEditorTitle.textContent = `编辑第 ${idx + 1} 题`;
         qStemInput.value = q.question;
         qOptA.value = q.options?.A || "";
         qOptB.value = q.options?.B || "";
         qOptC.value = q.options?.C || "";
         qOptD.value = q.options?.D || "";
-        qCorrectInput.value = q.correct || "A";
+        setPickedAnswer(q.correct || "A");
         cancelEditQuestionBtn.hidden = false;
+        qStemInput.scrollIntoView({ behavior: "smooth", block: "center" });
         qStemInput.focus();
       });
     });
