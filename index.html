@@ -2,59 +2,107 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ABCD 课堂纸卡统计</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>ABCD 扫码遥控 — 课堂纸卡统计</title>
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
   <body>
-    <header class="hero">
-      <div>
-        <p class="eyebrow">课堂纸卡投票 · MVP</p>
-        <h1>手机扫一圈，统计学生选择题答案</h1>
-        <p class="hero-text">
-          每张纸卡有一个视觉标记 ID；学生旋转纸卡，让 A/B/C/D 的一边朝上。
-          本页识别纸卡方向，并实时统计正确率和选项分布。
-        </p>
+    <header class="hero compact-hero">
+      <div class="hero-brand">
+        <p class="eyebrow">ABCD 课堂纸卡 · 扫码遥控端</p>
+        <h1>手机走动扫码，大屏实时同步</h1>
       </div>
       <div class="header-actions">
-        <a class="button secondary" href="./cards.html">打印纸卡</a>
-        <button class="button secondary" onclick="window.open('./projection.html', '_blank')">📺 投屏展示</button>
+        <button id="roomBadgeBtn" class="room-pill offline" title="点击修改或配对大屏房间号">
+          <span class="room-dot"></span>
+          <span id="roomStatusText">未连接大屏</span>
+        </button>
+        <button id="openProjection" class="button secondary">📺 大屏</button>
+        <a class="button secondary" href="./cards.html">🖨️ 纸卡</a>
       </div>
     </header>
 
+    <!-- 房间配对折叠条 -->
+    <section id="roomBar" class="room-bar" hidden>
+      <div class="room-bar-inner">
+        <label for="roomInput">大屏房间号</label>
+        <input id="roomInput" type="text" maxlength="8" placeholder="例如 K7M3P9" autocomplete="off" />
+        <button id="connectRoomBtn" class="button">连接大屏</button>
+        <button id="closeRoomBarBtn" class="button secondary">收起</button>
+      </div>
+      <p class="room-bar-tip">打开大屏页面后，用手机相机直接扫大屏上的二维码即可自动配对；也可手动输入房间号。</p>
+    </section>
+
     <main class="layout">
+      <!-- 左侧 / 手机端主视区：摄像头 + 遥控台 -->
       <section class="panel scanner-panel">
         <div class="panel-header">
-          <div>
-            <h2>1. 扫描纸卡</h2>
-            <p>先在电脑摄像头测试；手机正式使用建议部署到 HTTPS。</p>
+          <div class="scan-counter-inline">
+            <span class="badge-progress" id="questionProgress">第 1 / 3 题</span>
+            <span class="scanned-ratio">已扫 <strong id="answeredCount">0</strong> / <span id="totalCount">0</span></span>
           </div>
-          <button id="startCamera" class="button">打开摄像头</button>
+          <button id="startCamera" class="button">📷 打开摄像头</button>
         </div>
 
-        <div class="camera-shell">
+        <div class="camera-shell" id="cameraShell">
           <video id="video" autoplay playsinline muted></video>
           <canvas id="overlay"></canvas>
           <div id="emptyCamera" class="empty-camera">
-            摄像头画面会出现在这里
+            <span>点击「打开摄像头」开始走动扫码</span>
+          </div>
+          <div id="scanToast" class="scan-toast" hidden></div>
+          <div id="lockedBanner" class="locked-banner" hidden>
+            🔒 本题已锁定 · 暂停录入新答案
+          </div>
+        </div>
+
+        <!-- 镜头与防抖工具栏 -->
+        <div class="camera-toolbar">
+          <button id="switchCamera" class="tool-btn" disabled>🔄 切镜头</button>
+          <button id="zoomCamera" class="tool-btn" disabled>🔍 1.0x</button>
+          <button id="toggleSound" class="tool-btn active">🔊 音效开</button>
+          <label class="tool-select-wrap" title="连续识别几帧一致才记录，防止转卡误扫">
+            <span>防抖</span>
+            <select id="stabilityFrames">
+              <option value="2">2帧(快)</option>
+              <option value="3" selected>3帧(稳)</option>
+              <option value="5">5帧(极稳)</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- 手机遥控大屏核心区 -->
+        <div class="remote-deck">
+          <div class="remote-primary-row">
+            <button id="toggleLock" class="remote-btn lock-btn">🔒 锁定本题</button>
+            <button id="toggleReveal" class="remote-btn reveal-btn">👁️ 揭晓答案</button>
+          </div>
+          <div class="remote-nav-row">
+            <button id="prevQuestion" class="remote-btn nav-btn" disabled>◀ 上一题</button>
+            <button id="resetAnswers" class="remote-btn reset-btn">清空本题</button>
+            <button id="nextQuestion" class="remote-btn nav-btn">下一题 ▶</button>
           </div>
         </div>
 
         <p id="scannerStatus" class="status">
-          等待打开摄像头。若浏览器没有加载识别库，可以先用下面的手动录入区体验统计逻辑。
+          等待打开摄像头。手机端请通过 HTTPS（如 GitHub Pages）访问。
         </p>
         <p id="libraryStatus" class="status library-status"></p>
       </section>
 
-      <section class="panel">
-        <h2>2. 题目设置</h2>
-
-        <div class="question-header">
-          <span class="question-progress" id="questionProgress">第 1 / 3 题</span>
-          <div class="question-nav">
-            <button id="prevQuestion" class="button secondary" disabled>◀ 上一题</button>
-            <button id="nextQuestion" class="button secondary">下一题 ▶</button>
-          </div>
+      <!-- 右侧：当前题目 & 匿名分布预览 -->
+      <section class="panel question-stats-panel">
+        <div class="panel-header">
+          <h2>当前题目与分布</h2>
+          <label class="inline-answer-select">
+            <span>答案</span>
+            <select id="correctAnswer">
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+              <option value="D">D</option>
+            </select>
+          </label>
         </div>
 
         <div class="question-box">
@@ -62,18 +110,26 @@
           <div class="question-options" id="questionOptions"></div>
         </div>
 
-        <label class="field">
-          <span>本题正确答案</span>
-          <select id="correctAnswer">
-            <option value="A">A</option>
-            <option value="B">B</option>
-            <option value="C">C</option>
-            <option value="D">D</option>
-          </select>
-        </label>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span>已识别</span>
+            <strong id="answeredCountCard">0</strong>
+          </div>
+          <div class="stat-card">
+            <span>正确率</span>
+            <strong id="accuracy">0%</strong>
+          </div>
+          <div class="stat-card">
+            <span>大屏状态</span>
+            <strong id="screenRevealState" class="state-small">答题中</strong>
+          </div>
+        </div>
 
-        <div class="manual-entry">
-          <h3>手动模拟一次扫描</h3>
+        <div class="distribution" id="distribution"></div>
+
+        <!-- 赛前演练：手动模拟 -->
+        <details class="collapsible-box">
+          <summary>🧪 赛前演练 / 手动模拟扫码</summary>
           <div class="manual-grid">
             <select id="manualStudent"></select>
             <select id="manualAnswer">
@@ -82,60 +138,36 @@
               <option value="C">C</option>
               <option value="D">D</option>
             </select>
-            <button id="addManual" class="button secondary">记录</button>
+            <button id="addManual" class="button secondary">模拟记录</button>
           </div>
-        </div>
+        </details>
       </section>
 
-      <section class="panel stats-panel">
-        <h2>3. 实时统计</h2>
-        <div class="stats-grid">
-          <div class="stat-card">
-            <span>已识别</span>
-            <strong id="answeredCount">0</strong>
-          </div>
-          <div class="stat-card">
-            <span>正确率</span>
-            <strong id="accuracy">0%</strong>
-          </div>
-          <div class="stat-card">
-            <span>总人数</span>
-            <strong id="totalCount">0</strong>
-          </div>
-        </div>
-
-        <div class="distribution" id="distribution"></div>
-        <div class="action-row">
-          <button id="exportResults" class="button secondary">导出 CSV 成绩单</button>
-          <button id="resetAnswers" class="button danger">清空本题记录</button>
-        </div>
-      </section>
-
-      <section class="panel leaderboard-panel">
-        <h2>🏆 排行榜</h2>
-        <div id="leaderboardContent" class="leaderboard-content">
-          <div class="leaderboard-empty">⏳ 等待学生答题...</div>
-        </div>
-      </section>
-
+      <!-- 底部折叠区：教师端明细与导出（仅手机/电脑教师可见，大屏全程匿名） -->
       <section class="panel table-panel">
-        <h2>4. 学生明细</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>纸卡 ID</th>
-              <th>姓名</th>
-              <th>答案</th>
-              <th>结果</th>
-            </tr>
-          </thead>
-          <tbody id="studentRows"></tbody>
-        </table>
+        <div class="panel-header">
+          <h2>📋 教师端明细（仅本机可见，大屏全程匿名）</h2>
+          <button id="exportResults" class="button secondary">导出 CSV 成绩单</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>纸卡 ID</th>
+                <th>姓名</th>
+                <th>答案</th>
+                <th>结果</th>
+              </tr>
+            </thead>
+            <tbody id="studentRows"></tbody>
+          </table>
+        </div>
       </section>
     </main>
 
-    <script src="./vendor/js-aruco/cv.js?v=2"></script>
-    <script src="./vendor/js-aruco/aruco.js?v=2"></script>
-    <script type="module" src="./src/app.js?v=2"></script>
+    <script src="./vendor/sync/paho-mqtt-min.js"></script>
+    <script src="./vendor/js-aruco/cv.js?v=3"></script>
+    <script src="./vendor/js-aruco/aruco.js?v=3"></script>
+    <script type="module" src="./src/app.js?v=3"></script>
   </body>
 </html>

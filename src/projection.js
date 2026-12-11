@@ -1,190 +1,274 @@
+import {
+  RoomSync,
+  generateRoomCode,
+  getRoomFromUrl,
+  loadLocalState,
+  normalizeRoomCode,
+} from "./sync.js";
+
 (function () {
   const ANSWERS = ["A", "B", "C", "D"];
 
+  // DOM
   const projStatus = document.querySelector("#projStatus");
+  const projRoomChip = document.querySelector("#projRoomChip");
+  const projShowQrBtn = document.querySelector("#projShowQr");
+  const projFullscreenBtn = document.querySelector("#projFullscreen");
+
   const projProgress = document.querySelector("#projProgress");
+  const projPhase = document.querySelector("#projPhase");
   const projQuestion = document.querySelector("#projQuestion");
   const projOptions = document.querySelector("#projOptions");
+  const projChartHint = document.querySelector("#projChartHint");
+  const projDistribution = document.querySelector("#projDistribution");
   const projAnswered = document.querySelector("#projAnswered");
   const projTotal = document.querySelector("#projTotal");
+  const projAnsweredBar = document.querySelector("#projAnsweredBar");
   const projAccuracy = document.querySelector("#projAccuracy");
-  const projDistribution = document.querySelector("#projDistribution");
-  const projLeaderboard = document.querySelector("#projLeaderboard");
-  const projFullscreen = document.querySelector("#projFullscreen");
+  const projAccuracyCard = document.querySelector("#projAccuracyCard");
 
-  let lastData = null;
+  // QR Modal DOM
+  const qrModal = document.querySelector("#qrModal");
+  const qrCanvasWrap = document.querySelector("#qrCanvasWrap");
+  const qrRoomCode = document.querySelector("#qrRoomCode");
+  const copyPhoneUrlBtn = document.querySelector("#copyPhoneUrl");
+  const newRoomBtn = document.querySelector("#newRoomBtn");
+  const dismissQrBtn = document.querySelector("#dismissQrBtn");
+  const closeQrModalBtn = document.querySelector("#closeQrModal");
+  const qrNetworkNote = document.querySelector("#qrNetworkNote");
 
-  // 全屏按钮
-  projFullscreen.addEventListener("click", () => {
+  let roomCode =
+    getRoomFromUrl() ||
+    normalizeRoomCode(sessionStorage.getItem("abcd-room-code")) ||
+    generateRoomCode();
+  let sync = null;
+  let phoneConnected = false;
+  let lastTimestamp = 0;
+
+  // 事件绑定
+  projFullscreenBtn.addEventListener("click", () => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen();
+      document.documentElement.requestFullscreen?.();
     } else {
-      document.exitFullscreen();
+      document.exitFullscreen?.();
     }
   });
 
-  // 定时从 localStorage 读取数据
-  setInterval(loadAndRender, 500);
-  loadAndRender();
+  projShowQrBtn.addEventListener("click", () => {
+    qrModal.hidden = false;
+  });
 
-  function loadAndRender() {
+  closeQrModalBtn.addEventListener("click", () => {
+    qrModal.hidden = true;
+  });
+
+  dismissQrBtn.addEventListener("click", () => {
+    qrModal.hidden = true;
+  });
+
+  qrModal.addEventListener("click", (e) => {
+    if (e.target === qrModal) qrModal.hidden = true;
+  });
+
+  copyPhoneUrlBtn.addEventListener("click", async () => {
+    const url = buildPhoneUrl(roomCode);
     try {
-      const raw = localStorage.getItem("abcd-projection-data");
-      if (!raw) {
-        projStatus.textContent = "● 等待数据...";
-        projStatus.className = "proj-status waiting";
-        return;
-      }
-
-      const data = JSON.parse(raw);
-      if (!data || !data.questions || data.questions.length === 0) return;
-
-      lastData = data;
-      projStatus.textContent = "● 已连接 更新于 " + new Date(data.timestamp).toLocaleTimeString("zh-CN");
-      projStatus.className = "proj-status connected";
-
-      renderQuestion(data);
-      renderDistribution(data);
-      renderLeaderboard(data);
-    } catch (e) {
-      // ignore parse errors during transition
+      await navigator.clipboard.writeText(url);
+      copyPhoneUrlBtn.textContent = "✓ 已复制链接";
+      setTimeout(() => {
+        copyPhoneUrlBtn.textContent = "📋 复制手机链接";
+      }, 1600);
+    } catch {
+      prompt("复制以下链接在手机浏览器打开：", url);
     }
+  });
+
+  newRoomBtn.addEventListener("click", () => {
+    initRoom(generateRoomCode());
+  });
+
+  // 初始化房间
+  initRoom(roomCode);
+
+  // 本地同浏览器兜底轮询（单机离线也能用）
+  setInterval(() => {
+    const local = loadLocalState();
+    if (!local || !local.timestamp || local.timestamp <= lastTimestamp) return;
+    if (local.room && local.room !== "LOCAL" && local.room !== roomCode) return;
+    applyState(local, "本机同步");
+  }, 500);
+
+  function buildPhoneUrl(code) {
+    const url = new URL("./index.html", window.location.href);
+    url.searchParams.set("room", code);
+    return url.toString();
   }
 
-  function renderQuestion(data) {
-    const q = data.questions[data.currentIndex];
-    if (!q) return;
+  function initRoom(code) {
+    roomCode = normalizeRoomCode(code);
+    sessionStorage.setItem("abcd-room-code", roomCode);
+    const url = new URL(window.location.href);
+    url.searchParams.set("room", roomCode);
+    window.history.replaceState({}, "", url.toString());
 
-    projProgress.textContent = "第 " + (data.currentIndex + 1) + " / " + data.questions.length + " 题";
-    projQuestion.textContent = q.question;
+    projRoomChip.textContent = `房间 ${roomCode}`;
+    qrRoomCode.textContent = roomCode;
+    renderQrCode(buildPhoneUrl(roomCode));
+    updateNetworkNote();
 
-    // 渲染选项卡片
-    projOptions.innerHTML = ANSWERS.map(function (letter) {
-      const correctClass = letter === q.correct ? " correct" : "";
-      return (
-        '<div class="proj-option' + correctClass + '">' +
-          '<span class="proj-option-letter">' + letter + "</span>" +
-          '<span class="proj-option-text">' + (q.options[letter] || "") + "</span>" +
-        "</div>"
-      );
-    }).join("");
+    if (sync) sync.destroy();
+    phoneConnected = false;
 
-    // 统计数据
-    const answers = data.answers[data.currentIndex] || {};
-    const studentIds = data.students.map(function (s) { return String(s.id); });
-    const answered = studentIds.filter(function (id) { return answers[id]; });
-    const correctCount = answered.filter(function (id) {
-      return answers[id].answer === q.correct;
-    }).length;
-
-    projAnswered.textContent = String(answered.length);
-    projTotal.textContent = String(data.students.length);
-    projAccuracy.textContent = answered.length === 0 ? "0%" : Math.round((correctCount / answered.length) * 100) + "%";
-  }
-
-  function renderDistribution(data) {
-    const answers = data.answers[data.currentIndex] || {};
-    const counts = {};
-    ANSWERS.forEach(function (a) { counts[a] = 0; });
-
-    for (const key in answers) {
-      const entry = answers[key];
-      if (counts[entry.answer] !== undefined) {
-        counts[entry.answer] += 1;
-      }
-    }
-
-    const max = Math.max(1, Math.max.apply(null, Object.values(counts)));
-    const q = data.questions[data.currentIndex];
-    if (!q) return;
-
-    projDistribution.innerHTML = ANSWERS.map(function (letter) {
-      const count = counts[letter];
-      const width = Math.round((count / max) * 100);
-      const isCorrect = letter === q.correct;
-      return (
-        '<div class="proj-bar-row ' + (isCorrect ? "correct" : "") + '">' +
-          '<strong class="proj-bar-label">' + letter + "</strong>" +
-          '<div class="proj-bar-track">' +
-            '<div class="proj-bar-fill" style="width: ' + width + '%"></div>' +
-          "</div>" +
-          '<span class="proj-bar-count">' + count + " 人</span>" +
-        "</div>"
-      );
-    }).join("");
-  }
-
-  function renderLeaderboard(data) {
-    const students = data.students;
-    const answersByQuestion = data.answers;
-
-    // 计算每个学生的总正确数和总数
-    var scores = students.map(function (student) {
-      var sid = String(student.id);
-      var correct = 0;
-      var total = 0;
-
-      for (var qi = 0; qi < data.questions.length; qi++) {
-        var qAnswers = answersByQuestion[qi];
-        if (!qAnswers || !qAnswers[sid]) continue;
-        total++;
-        if (qAnswers[sid].answer === data.questions[qi].correct) {
-          correct++;
+    sync = new RoomSync({
+      role: "screen",
+      room: roomCode,
+      onStatus: (status, detail) => {
+        if (status === "connected") {
+          setStatus(phoneConnected ? "connected" : "waiting", phoneConnected ? "● 手机已连接" : `● 等待手机扫码 (${detail})`);
+        } else if (status === "connecting" || status === "reconnecting") {
+          setStatus("waiting", `● ${detail || "连接同步服务中..."}`);
+        } else {
+          setStatus("waiting", "● 本机同步模式");
         }
-      }
-
-      return {
-        id: student.id,
-        name: student.name,
-        correct: correct,
-        total: total,
-        accuracy: total === 0 ? 0 : Math.round((correct / total) * 100),
-      };
+      },
+      onHello: (msg) => {
+        if (msg?.from === "phone") {
+          phoneConnected = true;
+          qrModal.hidden = true;
+          setStatus("connected", "● 手机已连接");
+        }
+      },
+      onState: (state) => {
+        phoneConnected = true;
+        qrModal.hidden = true;
+        applyState(state, "手机实时同步");
+      },
     });
+    sync.connect();
 
-    // 按正确数降序排列（相同正确数按总答题数降序）
-    scores.sort(function (a, b) {
-      if (b.correct !== a.correct) return b.correct - a.correct;
-      return b.total - a.total;
-    });
+    // 若本机已有同一房间的缓存状态，先渲染出来
+    const cached = loadLocalState();
+    if (cached && (cached.room === roomCode || cached.room === "LOCAL")) {
+      applyState(cached, "本机同步");
+    }
+  }
 
-    if (scores.length === 0 || scores.every(function (s) { return s.total === 0; })) {
-      projLeaderboard.innerHTML = '<div class="proj-empty">⏳ 等待学生答题...</div>';
+  function renderQrCode(text) {
+    qrCanvasWrap.innerHTML = "";
+    if (!window.qrcode) {
+      qrCanvasWrap.textContent = text;
       return;
     }
+    const qr = window.qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    qrCanvasWrap.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true });
+  }
 
-    // 前三名奖牌
-    var medals = ["🥇", "🥈", "🥉"];
+  function updateNetworkNote() {
+    const isHttps = window.location.protocol === "https:";
+    const isLocalhost =
+      window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+    if (isHttps) {
+      qrNetworkNote.textContent = "当前为 HTTPS 环境，手机扫码后可直接打开摄像头并实时同步。";
+    } else if (isLocalhost) {
+      qrNetworkNote.textContent =
+        "提示：当前为本机 localhost 预览，手机无法直接扫本机地址；部署到 GitHub Pages 后即可手机扫码直连。";
+    } else {
+      qrNetworkNote.textContent =
+        "提示：手机浏览器需要 HTTPS 才能打开摄像头，建议通过 GitHub Pages 访问本页面。";
+    }
+  }
 
-    projLeaderboard.innerHTML = scores.map(function (s, i) {
-      var rank = i + 1;
-      var medal = rank <= 3 ? medals[rank - 1] : String(rank);
-      var barWidth = Math.round((s.correct / Math.max(1, scores[0].correct)) * 100);
-      var correctDots = "";
-      var wrongDots = "";
-      var maxDots = Math.max(s.total, 1);
-      var dotLimit = Math.min(maxDots, 8); // 最多显示8个点
+  function setStatus(cls, text) {
+    projStatus.className = `proj-status ${cls}`;
+    projStatus.textContent = text;
+  }
 
-      for (var j = 0; j < dotLimit; j++) {
-        if (j < Math.round((s.correct / maxDots) * dotLimit)) {
-          correctDots += "✅";
-        } else {
-          wrongDots += "❌";
-        }
-      }
+  function applyState(state, sourceLabel) {
+    if (!state || !state.question) return;
+    lastTimestamp = Math.max(lastTimestamp, state.timestamp || 0);
 
+    const timeStr = new Date(state.timestamp || Date.now()).toLocaleTimeString("zh-CN");
+    setStatus("connected", `● ${sourceLabel} · ${timeStr}`);
+
+    const q = state.question;
+    const revealed = Boolean(state.revealed);
+    const locked = Boolean(state.locked);
+
+    // 进度与阶段状态
+    projProgress.textContent = `第 ${(state.questionIndex ?? 0) + 1} / ${state.totalQuestions ?? 1} 题`;
+    if (revealed) {
+      projPhase.textContent = "✨ 答案已揭晓";
+      projPhase.className = "proj-phase revealed";
+    } else if (locked) {
+      projPhase.textContent = "🔒 已锁定作答";
+      projPhase.className = "proj-phase locked";
+    } else {
+      projPhase.textContent = "🟢 正在扫码作答";
+      projPhase.className = "proj-phase scanning";
+    }
+
+    // 题干与选项（揭晓前绝不标绿，防剧透）
+    projQuestion.textContent = q.question || "";
+    projOptions.innerHTML = ANSWERS.map((letter) => {
+      const isCorrect = revealed && letter === q.correct;
+      const isDimmed = revealed && letter !== q.correct;
+      const cls = isCorrect ? " correct" : isDimmed ? " dimmed" : "";
+      const tag = isCorrect ? '<span class="proj-correct-tag">✓ 正确答案</span>' : "";
       return (
-        '<div class="proj-rank-row">' +
-          '<span class="proj-rank-medal">' + medal + "</span>" +
-          '<span class="proj-rank-name">' + s.name + "</span>" +
-          '<span class="proj-rank-dots">' + correctDots + wrongDots + "</span>" +
-          '<span class="proj-rank-score">' + s.correct + "/" + s.total + "</span>" +
-          '<span class="proj-rank-pct">' + s.accuracy + "%</span>" +
-          '<div class="proj-rank-bar">' +
-            '<div class="proj-rank-fill" style="width: ' + barWidth + '%"></div>' +
-          "</div>" +
-        "</div>"
+        `<div class="proj-option${cls}">` +
+        `<span class="proj-option-letter">${letter}</span>` +
+        `<span class="proj-option-text">${escapeHtml(q.options?.[letter] || "")}</span>` +
+        tag +
+        `</div>`
       );
     }).join("");
+
+    // 已扫人数与进度条
+    const answered = Number(state.answeredCount || 0);
+    const total = Number(state.totalStudents || 0);
+    const ratio = total > 0 ? Math.min(100, Math.round((answered / total) * 100)) : 0;
+    projAnswered.textContent = String(answered);
+    projTotal.textContent = String(total);
+    projAnsweredBar.style.width = `${ratio}%`;
+
+    // 正确率（未揭晓隐藏）
+    if (revealed) {
+      projAccuracy.textContent = answered === 0 ? "0%" : `${state.accuracy ?? 0}%`;
+      projAccuracyCard.classList.add("revealed");
+      projChartHint.textContent = `正确答案：${q.correct}`;
+    } else {
+      projAccuracy.textContent = "揭晓后显示";
+      projAccuracyCard.classList.remove("revealed");
+      projChartHint.textContent = locked ? "已锁定作答，等待揭晓答案" : "实时匿名统计中（答案已隐藏）";
+    }
+
+    // 选项柱状图
+    const counts = state.counts || { A: 0, B: 0, C: 0, D: 0 };
+    const maxCount = Math.max(1, ...ANSWERS.map((a) => counts[a] || 0));
+
+    projDistribution.innerHTML = ANSWERS.map((letter) => {
+      const count = counts[letter] || 0;
+      const barWidth = answered === 0 ? 0 : Math.round((count / maxCount) * 100);
+      const pct = answered === 0 ? 0 : Math.round((count / answered) * 100);
+      const isCorrect = revealed && letter === q.correct;
+      const rowCls = isCorrect ? " correct" : "";
+      return (
+        `<div class="proj-bar-row${rowCls}">` +
+        `<strong class="proj-bar-label">${letter}</strong>` +
+        `<div class="proj-bar-track"><div class="proj-bar-fill" style="width:${barWidth}%"></div></div>` +
+        `<span class="proj-bar-count">${count} 人 <em>(${pct}%)</em></span>` +
+        `</div>`
+      );
+    }).join("");
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
   }
 })();
