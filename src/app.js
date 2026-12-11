@@ -8,6 +8,8 @@ import {
 
 (async function () {
   const ANSWERS = ["A", "B", "C", "D"];
+  const CUSTOM_STUDENTS_KEY = "abcd-custom-students";
+  const CUSTOM_QUESTIONS_KEY = "abcd-custom-questions";
 
   // DOM
   const video = document.querySelector("#video");
@@ -46,14 +48,39 @@ import {
   const questionTextEl = document.querySelector("#questionText");
   const questionOptionsEl = document.querySelector("#questionOptions");
 
-  // 房间配对 DOM
+  // 房间配对 & 自定义设置 DOM
   const roomBadgeBtn = document.querySelector("#roomBadgeBtn");
   const roomStatusText = document.querySelector("#roomStatusText");
+  const openSettingsBtn = document.querySelector("#openSettings");
   const openProjectionBtn = document.querySelector("#openProjection");
   const roomBar = document.querySelector("#roomBar");
   const roomInput = document.querySelector("#roomInput");
   const connectRoomBtn = document.querySelector("#connectRoomBtn");
   const closeRoomBarBtn = document.querySelector("#closeRoomBarBtn");
+
+  // 设置弹窗 DOM
+  const settingsModal = document.querySelector("#settingsModal");
+  const closeSettingsModalBtn = document.querySelector("#closeSettingsModal");
+  const modalTabs = document.querySelectorAll(".modal-tab");
+  const tabClass = document.querySelector("#tabClass");
+  const tabQuestions = document.querySelector("#tabQuestions");
+  const classCountInput = document.querySelector("#classCountInput");
+  const generateByCountBtn = document.querySelector("#generateByCountBtn");
+  const studentsTextarea = document.querySelector("#studentsTextarea");
+  const saveStudentsBtn = document.querySelector("#saveStudentsBtn");
+  const resetStudentsBtn = document.querySelector("#resetStudentsBtn");
+  const questionManagerList = document.querySelector("#questionManagerList");
+  const qEditorTitle = document.querySelector("#qEditorTitle");
+  const qEditIndex = document.querySelector("#qEditIndex");
+  const qStemInput = document.querySelector("#qStemInput");
+  const qOptA = document.querySelector("#qOptA");
+  const qOptB = document.querySelector("#qOptB");
+  const qOptC = document.querySelector("#qOptC");
+  const qOptD = document.querySelector("#qOptD");
+  const qCorrectInput = document.querySelector("#qCorrectInput");
+  const saveQuestionBtn = document.querySelector("#saveQuestionBtn");
+  const cancelEditQuestionBtn = document.querySelector("#cancelEditQuestionBtn");
+  const resetQuestionsBtn = document.querySelector("#resetQuestionsBtn");
 
   // 状态
   let students = [];
@@ -216,8 +243,202 @@ import {
     if (!roomCode) {
       setupRoomSync(generateRoomCode());
     }
-    window.open(`./projection.html?room=${encodeURIComponent(roomCode)}`, "_blank");
+    const targetUrl = `./projection.html?room=${encodeURIComponent(roomCode)}`;
+    // 手机端直接当前页跳转（大屏页顶部有「← 返回扫码端」按钮），桌面端新标签打开
+    if (window.innerWidth <= 768) {
+      window.location.href = targetUrl;
+    } else {
+      window.open(targetUrl, "_blank");
+    }
   });
+
+  // --- 自定义题目与班级人数弹窗交互 ---
+  openSettingsBtn.addEventListener("click", () => {
+    syncSettingsModalData();
+    settingsModal.hidden = false;
+  });
+
+  closeSettingsModalBtn.addEventListener("click", () => {
+    settingsModal.hidden = true;
+  });
+
+  settingsModal.addEventListener("click", (e) => {
+    if (e.target === settingsModal) settingsModal.hidden = true;
+  });
+
+  modalTabs.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      modalTabs.forEach((b) => b.classList.toggle("active", b === btn));
+      tabClass.hidden = target !== "class";
+      tabQuestions.hidden = target !== "questions";
+    });
+  });
+
+  generateByCountBtn.addEventListener("click", () => {
+    const count = Math.max(1, Math.min(120, Number(classCountInput.value) || 1));
+    classCountInput.value = String(count);
+    const lines = [];
+    for (let i = 1; i <= count; i++) {
+      lines.push(`${i}号同学`);
+    }
+    studentsTextarea.value = lines.join("\n");
+  });
+
+  saveStudentsBtn.addEventListener("click", () => {
+    const names = studentsTextarea.value
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (names.length === 0) {
+      showToast("请至少输入 1 名学生或按人数生成", "warn");
+      return;
+    }
+    students = names.map((name, idx) => ({ id: idx + 1, name }));
+    localStorage.setItem(CUSTOM_STUDENTS_KEY, JSON.stringify(students));
+    initStudents();
+    render("students-updated");
+    showToast(`✓ 已更新班级人数：${students.length} 人`, "good");
+    settingsModal.hidden = true;
+  });
+
+  resetStudentsBtn.addEventListener("click", async () => {
+    localStorage.removeItem(CUSTOM_STUDENTS_KEY);
+    students = await loadStudents();
+    initStudents();
+    syncSettingsModalData();
+    render("students-reset");
+    showToast("已恢复默认名单", "good");
+  });
+
+  saveQuestionBtn.addEventListener("click", () => {
+    const stem = qStemInput.value.trim();
+    if (!stem) {
+      showToast("请填写题干内容", "warn");
+      return;
+    }
+    const newQ = {
+      id: Date.now(),
+      question: stem,
+      options: {
+        A: qOptA.value.trim() || "选项 A",
+        B: qOptB.value.trim() || "选项 B",
+        C: qOptC.value.trim() || "选项 C",
+        D: qOptD.value.trim() || "选项 D",
+      },
+      correct: qCorrectInput.value,
+    };
+    const editIdx = Number(qEditIndex.value);
+    if (editIdx >= 0 && editIdx < questions.length) {
+      questions[editIdx] = newQ;
+      showToast(`✓ 已更新第 ${editIdx + 1} 题`, "good");
+    } else {
+      questions.push(newQ);
+      answersByQuestion.set(questions.length - 1, new Map());
+      showToast(`✓ 已添加第 ${questions.length} 题`, "good");
+    }
+    localStorage.setItem(CUSTOM_QUESTIONS_KEY, JSON.stringify(questions));
+    resetQuestionForm();
+    renderQuestionManagerList();
+    updateQuestionUI();
+    render("questions-updated");
+  });
+
+  cancelEditQuestionBtn.addEventListener("click", resetQuestionForm);
+
+  resetQuestionsBtn.addEventListener("click", async () => {
+    if (!confirm("确定恢复为默认示例题目吗？你自定义的题目将被清空。")) return;
+    localStorage.removeItem(CUSTOM_QUESTIONS_KEY);
+    questions = await loadQuestions();
+    initQuestions();
+    resetQuestionForm();
+    renderQuestionManagerList();
+    render("questions-reset");
+    showToast("已恢复默认示例题", "good");
+  });
+
+  function syncSettingsModalData() {
+    classCountInput.value = String(students.length);
+    studentsTextarea.value = students.map((s) => s.name).join("\n");
+    renderQuestionManagerList();
+  }
+
+  function resetQuestionForm() {
+    qEditIndex.value = "-1";
+    qEditorTitle.textContent = "➕ 添加新题目";
+    qStemInput.value = "";
+    qOptA.value = "";
+    qOptB.value = "";
+    qOptC.value = "";
+    qOptD.value = "";
+    qCorrectInput.value = "A";
+    cancelEditQuestionBtn.hidden = true;
+  }
+
+  function renderQuestionManagerList() {
+    questionManagerList.innerHTML = questions
+      .map(
+        (q, i) => `
+        <div class="q-item">
+          <div class="q-item-info">
+            <strong>第 ${i + 1} 题（答案：${q.correct}）</strong>
+            <p>${escapeHtml(q.question)}</p>
+          </div>
+          <div class="q-item-actions">
+            <button class="tool-btn" data-edit-q="${i}">编辑</button>
+            <button class="tool-btn q-del-btn" data-del-q="${i}" ${questions.length <= 1 ? "disabled" : ""}>删除</button>
+          </div>
+        </div>
+      `
+      )
+      .join("");
+
+    questionManagerList.querySelectorAll("[data-edit-q]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.editQ);
+        const q = questions[idx];
+        if (!q) return;
+        qEditIndex.value = String(idx);
+        qEditorTitle.textContent = `✏️ 编辑第 ${idx + 1} 题`;
+        qStemInput.value = q.question;
+        qOptA.value = q.options?.A || "";
+        qOptB.value = q.options?.B || "";
+        qOptC.value = q.options?.C || "";
+        qOptD.value = q.options?.D || "";
+        qCorrectInput.value = q.correct || "A";
+        cancelEditQuestionBtn.hidden = false;
+        qStemInput.focus();
+      });
+    });
+
+    questionManagerList.querySelectorAll("[data-del-q]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (questions.length <= 1) return;
+        const idx = Number(btn.dataset.delQ);
+        questions.splice(idx, 1);
+        localStorage.setItem(CUSTOM_QUESTIONS_KEY, JSON.stringify(questions));
+        // 重建答案 Map
+        const newMap = new Map();
+        for (let i = 0; i < questions.length; i++) {
+          newMap.set(i, new Map());
+        }
+        answersByQuestion = newMap;
+        currentQuestionIndex = Math.min(currentQuestionIndex, questions.length - 1);
+        answersByStudentId = answersByQuestion.get(currentQuestionIndex);
+        renderQuestionManagerList();
+        updateQuestionUI();
+        render("questions-updated");
+      });
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+  }
 
   // 页面从后台切回时自动确保同步
   document.addEventListener("visibilitychange", () => {
@@ -266,13 +487,31 @@ import {
     roomStatusText.textContent = text;
   }
 
-  // --- 数据加载 ---
+  // --- 数据加载（优先读取浏览器内自定义设置） ---
   async function loadStudents() {
+    try {
+      const raw = localStorage.getItem(CUSTOM_STUDENTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
     const response = await fetch("./data/students.json");
     return response.json();
   }
 
   async function loadQuestions() {
+    try {
+      const raw = localStorage.getItem(CUSTOM_QUESTIONS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
     try {
       const response = await fetch("./data/questions.json");
       const data = await response.json();

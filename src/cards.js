@@ -1,5 +1,6 @@
 import { drawArucoMarker } from "./marker.js";
 
+const CUSTOM_STUDENTS_KEY = "abcd-custom-students";
 const cardGrid = document.querySelector("#cardGrid");
 const students = await loadStudents();
 
@@ -21,6 +22,15 @@ for (const student of students) {
 }
 
 async function loadStudents() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_STUDENTS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // fallback to default JSON
+  }
   const response = await fetch("./data/students.json");
   return response.json();
 }

@@ -12,6 +12,7 @@ import {
   // DOM
   const projStatus = document.querySelector("#projStatus");
   const projRoomChip = document.querySelector("#projRoomChip");
+  const backToScanner = document.querySelector("#backToScanner");
   const projShowQrBtn = document.querySelector("#projShowQr");
   const projFullscreenBtn = document.querySelector("#projFullscreen");
 
@@ -112,6 +113,9 @@ import {
     window.history.replaceState({}, "", url.toString());
 
     projRoomChip.textContent = `房间 ${roomCode}`;
+    if (backToScanner) {
+      backToScanner.href = `./index.html?room=${encodeURIComponent(roomCode)}`;
+    }
     qrRoomCode.textContent = roomCode;
     renderQrCode(buildPhoneUrl(roomCode));
     updateNetworkNote();

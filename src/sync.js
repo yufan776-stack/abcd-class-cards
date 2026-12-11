@@ -46,6 +46,16 @@ export function loadLocalState() {
   }
 }
 
+function getPaho() {
+  if (window.Paho?.Client && window.Paho?.Message) {
+    return { Client: window.Paho.Client, Message: window.Paho.Message };
+  }
+  if (window.Paho?.MQTT?.Client && window.Paho?.MQTT?.Message) {
+    return { Client: window.Paho.MQTT.Client, Message: window.Paho.MQTT.Message };
+  }
+  return null;
+}
+
 export class RoomSync {
   /**
    * @param {Object} options
@@ -80,7 +90,8 @@ export class RoomSync {
 
   connect() {
     if (this.destroyed || !this.room) return;
-    if (!window.Paho?.MQTT?.Client) {
+    const paho = getPaho();
+    if (!paho) {
       this.onStatus("offline", "同步库未加载，仅本机可用");
       return;
     }
@@ -92,7 +103,7 @@ export class RoomSync {
     this.onStatus("connecting", `正在连接 ${broker.name}...`);
 
     try {
-      const client = new window.Paho.MQTT.Client(broker.host, broker.port, broker.path, clientId);
+      const client = new paho.Client(broker.host, broker.port, broker.path, clientId);
       this.client = client;
 
       client.onConnectionLost = () => {
@@ -160,9 +171,10 @@ export class RoomSync {
   publishState(state) {
     this.pendingState = state;
     saveLocalState(state);
-    if (!this.connected || !this.client) return false;
+    const paho = getPaho();
+    if (!this.connected || !this.client || !paho) return false;
     try {
-      const msg = new window.Paho.MQTT.Message(JSON.stringify(state));
+      const msg = new paho.Message(JSON.stringify(state));
       msg.destinationName = this.stateTopic;
       msg.qos = 0;
       msg.retained = true;
@@ -174,9 +186,10 @@ export class RoomSync {
   }
 
   sendHello(payload) {
-    if (!this.connected || !this.client) return;
+    const paho = getPaho();
+    if (!this.connected || !this.client || !paho) return;
     try {
-      const msg = new window.Paho.MQTT.Message(JSON.stringify(payload));
+      const msg = new paho.Message(JSON.stringify(payload));
       msg.destinationName = this.helloTopic;
       msg.qos = 0;
       msg.retained = false;
