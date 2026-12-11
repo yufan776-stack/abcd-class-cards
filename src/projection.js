@@ -26,6 +26,7 @@ import {
   const projTotal = document.querySelector("#projTotal");
   const projAnsweredBar = document.querySelector("#projAnsweredBar");
   const projAccuracy = document.querySelector("#projAccuracy");
+  const projAccuracySub = document.querySelector("#projAccuracySub");
   const projAccuracyCard = document.querySelector("#projAccuracyCard");
 
   // QR Modal DOM
@@ -55,6 +56,10 @@ import {
     }
   });
 
+  document.addEventListener("fullscreenchange", () => {
+    projFullscreenBtn.textContent = document.fullscreenElement ? "退出全屏" : "全屏";
+  });
+
   projShowQrBtn.addEventListener("click", () => {
     qrModal.hidden = false;
   });
@@ -75,9 +80,9 @@ import {
     const url = buildPhoneUrl(roomCode);
     try {
       await navigator.clipboard.writeText(url);
-      copyPhoneUrlBtn.textContent = "✓ 已复制链接";
+      copyPhoneUrlBtn.textContent = "已复制链接";
       setTimeout(() => {
-        copyPhoneUrlBtn.textContent = "📋 复制手机链接";
+        copyPhoneUrlBtn.textContent = "复制手机链接";
       }, 1600);
     } catch {
       prompt("复制以下链接在手机浏览器打开：", url);
@@ -96,7 +101,7 @@ import {
     const local = loadLocalState();
     if (!local || !local.timestamp || local.timestamp <= lastTimestamp) return;
     if (local.room && local.room !== "LOCAL" && local.room !== roomCode) return;
-    applyState(local, "本机同步");
+    applyState(local, "本机已连接");
   }, 500);
 
   function buildPhoneUrl(code) {
@@ -126,20 +131,20 @@ import {
     sync = new RoomSync({
       role: "screen",
       room: roomCode,
-      onStatus: (status, detail) => {
+      onStatus: (status) => {
         if (status === "connected") {
-          setStatus(phoneConnected ? "connected" : "waiting", phoneConnected ? "● 手机已连接" : `● 等待手机扫码 (${detail})`);
+          setStatus(phoneConnected ? "connected" : "waiting", phoneConnected ? "手机已连接" : "等待手机扫码");
         } else if (status === "connecting" || status === "reconnecting") {
-          setStatus("waiting", `● ${detail || "连接同步服务中..."}`);
+          setStatus("waiting", "连接同步通道中");
         } else {
-          setStatus("waiting", "● 本机同步模式");
+          setStatus("waiting", "本机同步模式");
         }
       },
       onHello: (msg) => {
         if (msg?.from === "phone") {
           phoneConnected = true;
           qrModal.hidden = true;
-          setStatus("connected", "● 手机已连接");
+          setStatus("connected", "手机已连接");
         }
       },
       onState: (state) => {
@@ -150,10 +155,9 @@ import {
     });
     sync.connect();
 
-    // 若本机已有同一房间的缓存状态，先渲染出来
     const cached = loadLocalState();
     if (cached && (cached.room === roomCode || cached.room === "LOCAL")) {
-      applyState(cached, "本机同步");
+      applyState(cached, "本机已连接");
     }
   }
 
@@ -166,7 +170,7 @@ import {
     const qr = window.qrcode(0, "M");
     qr.addData(text);
     qr.make();
-    qrCanvasWrap.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true });
+    qrCanvasWrap.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
   }
 
   function updateNetworkNote() {
@@ -174,13 +178,11 @@ import {
     const isLocalhost =
       window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
     if (isHttps) {
-      qrNetworkNote.textContent = "当前为 HTTPS 环境，手机扫码后可直接打开摄像头并实时同步。";
+      qrNetworkNote.textContent = "HTTPS 环境已就绪，手机扫码后可直接调用摄像头。";
     } else if (isLocalhost) {
-      qrNetworkNote.textContent =
-        "提示：当前为本机 localhost 预览，手机无法直接扫本机地址；部署到 GitHub Pages 后即可手机扫码直连。";
+      qrNetworkNote.textContent = "当前为本机预览地址，手机跨设备扫码请使用 GitHub Pages 链接。";
     } else {
-      qrNetworkNote.textContent =
-        "提示：手机浏览器需要 HTTPS 才能打开摄像头，建议通过 GitHub Pages 访问本页面。";
+      qrNetworkNote.textContent = "提示：手机调用摄像头需要 HTTPS 链接。";
     }
   }
 
@@ -193,33 +195,35 @@ import {
     if (!state || !state.question) return;
     lastTimestamp = Math.max(lastTimestamp, state.timestamp || 0);
 
-    const timeStr = new Date(state.timestamp || Date.now()).toLocaleTimeString("zh-CN");
-    setStatus("connected", `● ${sourceLabel} · ${timeStr}`);
+    const timeStr = new Date(state.timestamp || Date.now()).toLocaleTimeString("zh-CN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    setStatus("connected", `${sourceLabel} ${timeStr}`);
 
     const q = state.question;
     const revealed = Boolean(state.revealed);
     const locked = Boolean(state.locked);
 
-    // 进度与阶段状态
     projProgress.textContent = `第 ${(state.questionIndex ?? 0) + 1} / ${state.totalQuestions ?? 1} 题`;
     if (revealed) {
-      projPhase.textContent = "✨ 答案已揭晓";
+      projPhase.textContent = "答案已揭晓";
       projPhase.className = "proj-phase revealed";
     } else if (locked) {
-      projPhase.textContent = "🔒 已锁定作答";
+      projPhase.textContent = "已锁定作答";
       projPhase.className = "proj-phase locked";
     } else {
-      projPhase.textContent = "🟢 正在扫码作答";
+      projPhase.textContent = "作答中";
       projPhase.className = "proj-phase scanning";
     }
 
-    // 题干与选项（揭晓前绝不标绿，防剧透）
     projQuestion.textContent = q.question || "";
     projOptions.innerHTML = ANSWERS.map((letter) => {
       const isCorrect = revealed && letter === q.correct;
       const isDimmed = revealed && letter !== q.correct;
       const cls = isCorrect ? " correct" : isDimmed ? " dimmed" : "";
-      const tag = isCorrect ? '<span class="proj-correct-tag">✓ 正确答案</span>' : "";
+      const tag = isCorrect ? '<span class="proj-correct-tag">正确答案</span>' : "";
       return (
         `<div class="proj-option${cls}">` +
         `<span class="proj-option-letter">${letter}</span>` +
@@ -229,7 +233,6 @@ import {
       );
     }).join("");
 
-    // 已扫人数与进度条
     const answered = Number(state.answeredCount || 0);
     const total = Number(state.totalStudents || 0);
     const ratio = total > 0 ? Math.min(100, Math.round((answered / total) * 100)) : 0;
@@ -237,18 +240,18 @@ import {
     projTotal.textContent = String(total);
     projAnsweredBar.style.width = `${ratio}%`;
 
-    // 正确率（未揭晓隐藏）
     if (revealed) {
       projAccuracy.textContent = answered === 0 ? "0%" : `${state.accuracy ?? 0}%`;
+      projAccuracySub.textContent = `正确答案 ${q.correct}`;
       projAccuracyCard.classList.add("revealed");
       projChartHint.textContent = `正确答案：${q.correct}`;
     } else {
-      projAccuracy.textContent = "揭晓后显示";
+      projAccuracy.textContent = "—";
+      projAccuracySub.textContent = "揭晓答案后显示";
       projAccuracyCard.classList.remove("revealed");
-      projChartHint.textContent = locked ? "已锁定作答，等待揭晓答案" : "实时匿名统计中（答案已隐藏）";
+      projChartHint.textContent = locked ? "已锁定作答，等待揭晓" : "匿名统计，答案已隐藏";
     }
 
-    // 选项柱状图
     const counts = state.counts || { A: 0, B: 0, C: 0, D: 0 };
     const maxCount = Math.max(1, ...ANSWERS.map((a) => counts[a] || 0));
 
@@ -262,7 +265,7 @@ import {
         `<div class="proj-bar-row${rowCls}">` +
         `<strong class="proj-bar-label">${letter}</strong>` +
         `<div class="proj-bar-track"><div class="proj-bar-fill" style="width:${barWidth}%"></div></div>` +
-        `<span class="proj-bar-count">${count} 人 <em>(${pct}%)</em></span>` +
+        `<span class="proj-bar-count">${count} 人 <em>${pct}%</em></span>` +
         `</div>`
       );
     }).join("");

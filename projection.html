@@ -3,33 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>大屏投屏 — ABCD 课堂纸卡统计</title>
-    <link rel="stylesheet" href="./src/styles.css?v=5" />
-    <link rel="stylesheet" href="./src/projection.css?v=5" />
+    <title>课堂即时反馈 — 大屏展示</title>
+    <link rel="stylesheet" href="./src/projection.css?v=6" />
   </head>
   <body class="projection-body">
     <header class="proj-header">
       <div class="proj-header-left">
-        <span class="proj-badge">📊 课堂实时统计</span>
-        <span class="proj-status waiting" id="projStatus">● 等待手机扫码连接...</span>
+        <span class="proj-brand">课堂即时反馈</span>
+        <span class="proj-divider" aria-hidden="true"></span>
+        <span class="proj-status waiting" id="projStatus">等待手机扫码连接</span>
       </div>
       <div class="proj-header-right">
         <span class="proj-room-chip" id="projRoomChip">房间 ------</span>
-        <a class="proj-btn" id="backToScanner" href="./index.html" style="text-decoration:none">← 返回扫码端</a>
-        <button class="proj-btn" id="projShowQr">📱 手机扫码连接</button>
-        <button class="proj-btn" id="projFullscreen">⛶ 全屏</button>
+        <button class="proj-btn" id="projShowQr">扫码连接</button>
+        <a class="proj-btn" id="backToScanner" href="./index.html">返回扫码端</a>
+        <button class="proj-btn" id="projFullscreen">全屏</button>
       </div>
     </header>
 
     <main class="proj-stage">
-      <!-- 题目与选项区 -->
+      <!-- 题目与选项 -->
       <section class="proj-question-panel">
         <div class="proj-meta-row">
           <span class="proj-progress" id="projProgress">第 1 / 3 题</span>
-          <span class="proj-phase scanning" id="projPhase">🟢 正在扫码作答</span>
+          <span class="proj-phase scanning" id="projPhase">作答中</span>
         </div>
 
-        <h1 class="proj-question" id="projQuestion">等待教师端连接...</h1>
+        <h1 class="proj-question" id="projQuestion">等待教师端连接</h1>
 
         <div class="proj-options-grid" id="projOptions">
           <div class="proj-option"><span class="proj-option-letter">A</span><span class="proj-option-text">—</span></div>
@@ -39,19 +39,19 @@
         </div>
       </section>
 
-      <!-- 底部：匿名柱状图 + 统计数字 -->
+      <!-- 底部统计：匿名选项分布 + 核心指标 -->
       <section class="proj-analytics">
-        <div class="proj-chart-card">
+        <div class="proj-card proj-chart-card">
           <div class="proj-card-head">
-            <h2>选项分布（匿名实时统计）</h2>
-            <span class="proj-hint" id="projChartHint">正确答案已隐藏</span>
+            <h2>选项分布</h2>
+            <span class="proj-hint" id="projChartHint">匿名统计 · 答案已隐藏</span>
           </div>
           <div class="proj-distribution" id="projDistribution"></div>
         </div>
 
         <div class="proj-metrics-col">
-          <div class="proj-metric-card">
-            <span class="proj-metric-label">已扫人数</span>
+          <div class="proj-card proj-metric-card">
+            <span class="proj-metric-label">已作答人数</span>
             <div class="proj-metric-big">
               <strong id="projAnswered">0</strong>
               <span class="proj-metric-total">/ <span id="projTotal">0</span></span>
@@ -61,9 +61,10 @@
             </div>
           </div>
 
-          <div class="proj-metric-card accent" id="projAccuracyCard">
+          <div class="proj-card proj-metric-card proj-accuracy-card" id="projAccuracyCard">
             <span class="proj-metric-label">本题正确率</span>
-            <strong class="proj-metric-value" id="projAccuracy">揭晓后显示</strong>
+            <strong class="proj-metric-value" id="projAccuracy">—</strong>
+            <span class="proj-metric-sub" id="projAccuracySub">揭晓答案后显示</span>
           </div>
         </div>
       </section>
@@ -71,13 +72,13 @@
 
     <!-- 手机扫码配对弹窗 -->
     <div class="qr-modal-backdrop" id="qrModal">
-      <div class="qr-modal">
+      <div class="qr-modal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
         <div class="qr-modal-head">
-          <h2>📱 手机扫码连接并遥控大屏</h2>
-          <button class="qr-close-btn" id="closeQrModal" aria-label="关闭">✕</button>
+          <h2 id="qrModalTitle">手机扫码连接大屏</h2>
+          <button class="qr-close-btn" id="closeQrModal" aria-label="关闭">关闭</button>
         </div>
         <p class="qr-modal-desc">
-          用手机相机或微信扫描下方二维码，即可走动扫描学生纸卡，并在手机上遥控「锁定 / 揭晓答案 / 切题」。
+          使用手机相机或微信扫描下方二维码，即可走动扫描学生纸卡，并在手机上遥控锁定、揭晓答案与切换题目。
         </p>
         <div class="qr-box" id="qrCanvasWrap"></div>
         <div class="qr-room-code-row">
@@ -85,9 +86,9 @@
           <strong id="qrRoomCode">------</strong>
         </div>
         <div class="qr-modal-actions">
-          <button class="proj-btn primary" id="copyPhoneUrl">📋 复制手机链接</button>
-          <button class="proj-btn" id="newRoomBtn">🔄 换一个房间号</button>
-          <button class="proj-btn" id="dismissQrBtn">先看大屏</button>
+          <button class="proj-btn primary" id="copyPhoneUrl">复制手机链接</button>
+          <button class="proj-btn" id="newRoomBtn">更换房间号</button>
+          <button class="proj-btn" id="dismissQrBtn">暂不连接</button>
         </div>
         <p class="qr-modal-note" id="qrNetworkNote"></p>
       </div>
@@ -95,6 +96,6 @@
 
     <script src="./vendor/sync/paho-mqtt-min.js"></script>
     <script src="./vendor/sync/qrcode.js"></script>
-    <script type="module" src="./src/projection.js?v=4"></script>
+    <script type="module" src="./src/projection.js?v=6"></script>
   </body>
 </html>
